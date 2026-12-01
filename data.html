@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>data</title>
+  <style>
+    body {
+            background-color: #0d1015;
+            color: #f3f4f6;
+            font-family: 'JetBrains Mono', monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h1>metadata</h1>
+    <p id="metadata-list"></p>
+  </div>
+
+  <script>
+    const ua = navigator.userAgent;
+
+    function getBrowserInfo() {
+      let browser = "Unknown";
+      let version = "Unknown";
+
+      if (ua.includes("Firefox/")) {
+        browser = "Firefox";
+        version = ua.split("Firefox/")[1].split(" ")[0];
+      } else if (ua.includes("Edg/")) {
+        browser = "Microsoft Edge";
+        version = ua.split("Edg/")[1].split(" ")[0];
+      } else if (ua.includes("Chrome/")) {
+        browser = "Chrome";
+        version = ua.split("Chrome/")[1].split(" ")[0];
+      } else if (ua.includes("Safari/") && !ua.includes("Chrome")) {
+        browser = "Safari";
+        version = ua.split("Version/")[1]?.split(" ")[0] || "Unknown";
+      }
+
+      return `${browser}-${version}`;
+    }
+
+    function getDeviceType() {
+      if (/Mobi|Android|iPhone|iPad|iPod/i.test(ua)) {
+        return /iPad|Tablet/i.test(ua) ? "Tablet" : "Mobile" + navigator.userAgentData?.platform || navigator.platform || "";
+      }
+      return "Desktop" + navigator.userAgentData?.platform || navigator.platform || "";
+    }
+
+    function getDeviceType() {
+      const platform = navigator.userAgentData?.platform || navigator.platform || "";
+      const isIPad = /iPad/i.test(ua) || (platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      let device = "Desktop";
+
+      if (isIPad || /Tablet/i.test(ua)) { device = "Tablet"; } 
+      else if (/Mobi|Android|iPhone|iPod/i.test(ua)) { device = "Mobile"; }
+
+      return platform ? `${device}${platform}` : device;
+    }
+
+
+    const metadata = {
+      "browser": getBrowserInfo(),
+      "type": getDeviceType(),
+      "os": navigator.userAgentData?.platform || navigator.platform || "Unknown",
+      "viewport": `${window.innerWidth} x ${window.innerHeight}`,
+      "lang": navigator.language,
+      "time": Intl.DateTimeFormat().resolvedOptions().timeZone,
+      "cpu": navigator.hardwareConcurrency || "Unknown",
+    };
+
+    document.getElementById("metadata-list").textContent = JSON.stringify(metadata);
+  </script>
+
+</body>
+</html>
