@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>thread / dashboard</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><a href="index.html">thread.</a><button id="logout" hidden>sign out</button></nav>
+<main>
+  <p id="status" role="status">loading…</p>
+  <section id="app" hidden>
+    <label for="new">new thread (public JSON)</label>
+    <textarea id="new" rows="2" spellcheck="false">{"message": "hello"}</textarea>
+    <button id="create">create thread</button>
+    <div id="list"></div>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
+<script src="embed.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const db = supabase.createClient(THREAD.url, THREAD.key);
+const say = text => $('status').textContent = text;
+
+function parse(text) {
+  try {
+    const value = JSON.parse(text);
+    if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+  } catch {}
+  say('That needs to be a JSON object, like {"name": "value"}');
+}
+
+function button(label, onclick) {
+  const b = document.createElement('button');
+  b.textContent = label;
+  b.onclick = onclick;
+  return b;
+}
+
+async function load() {
+  const { data, error } = await db.from('threads').select('code, data').order('code');
+  if (error) return say(error.message);
+  $('list').replaceChildren(...data.map(row => {
+    const card = document.createElement('article');
+    const name = document.createElement('p');
+    const box = document.createElement('textarea');
+    name.textContent = row.code;
+    box.value = JSON.stringify(row.data);
+    box.setAttribute('aria-label', 'data for ' + row.code);
+    card.append(name, box,
+      button('save', async () => {
+        const value = parse(box.value);
+        if (!value) return;
+        const { error } = await db.from('threads').update({ data: value }).eq('code', row.code);
+        say(error ? error.message : 'saved');
+      }),
+      button('copy snippet', async () => {
+        const src = new URL('embed.js', location.href).href;
+        await navigator.clipboard.writeText(
+          `<script src="${src}"><\/script>\n<script>\n  thread('${row.code}').then(data => console.log(data));\n<\/script>`);
+        say('copied');
+      }),
+      button('delete', async () => {
+        if (!confirm('Delete this thread? Sites using it will stop getting data.')) return;
+        const { error } = await db.from('threads').delete().eq('code', row.code);
+        if (error) return say(error.message);
+        say('deleted');
+        load();
+      }));
+    return card;
+  }));
+  if (!data.length) $('list').textContent = 'No threads yet. Make your first one above.';
+}
+
+$('create').onclick = async () => {
+  const value = parse($('new').value);
+  if (!value) return;
+  const { error } = await db.from('threads').insert({ data: value });
+  if (error) return say(error.message);
+  say('created');
+  load();
+};
+
+$('logout').onclick = async () => {
+  await db.auth.signOut();
+  location.href = 'index.html';
+};
+
+(async () => {
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) {
+    say('You’re signed out. Go to the home page to sign in with GitHub.');
+    return;
+  }
+  say('signed in as ' + (session.user.user_metadata.user_name || 'you'));
+  $('app').hidden = $('logout').hidden = false;
+  load();
+})();
+</script>
+</body>
+</html>
